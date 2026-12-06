@@ -133,11 +133,11 @@ function merge(A,B,W,H){
   m=box(m,RW,RH,5,1);                // 包住陰影與 JPEG 雜訊
   let cnt=0;for(const v of m)cnt+=v;
   if(cnt<100)throw new Error('左上角找不到箭頭差異。確認兩張是同一張圖的兩種畫面。');
-  const g=(d,i)=>.299*d[i]+.587*d[i+1]+.114*d[i+2];
-  let ta=0,tb=0,k=0;
-  for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){if(!m[y*RW+x])continue;const i=(y*W+x)*4,u=i-W*4,dn=i+W*4;
-    ta+=Math.abs(4*g(a,i)-g(a,u)-g(a,dn)-g(a,i-4)-g(a,i+4));tb+=Math.abs(4*g(b,i)-g(b,u)-g(b,dn)-g(b,i-4)-g(b,i+4));k++}
-  const [base,patch]=ta<tb?[A,B]:[B,A]; // 紋理少的那張有箭頭 → 當底
+  // 判斷哪張有箭頭：箭頭按鈕是粉紅色，比較遮罩內粉紅像素數量
+  const pink=(d,i)=>d[i]>190&&d[i]-d[i+1]>50&&d[i]-d[i+2]>40;
+  let pa=0,pb=0;
+  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){if(!m[y*RW+x])continue;const i=(y*W+x)*4;pa+=pink(a,i);pb+=pink(b,i)}
+  const [base,patch]=pa>pb?[A,B]:[B,A]; // 粉紅多的有箭頭 → 當底
   const out=new ImageData(new Uint8ClampedArray(base.data),W,H),o=out.data,p=patch.data;
   const al=blur(m,RW,RH,4);
   for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const t=al[y*RW+x];if(t<=0.001)continue;const i=(y*W+x)*4;for(let c=0;c<3;c++)o[i+c]=o[i+c]*(1-t)+p[i+c]*t}
