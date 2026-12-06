@@ -54,6 +54,8 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
 .go{display:block;width:100%;margin-top:14px;min-height:52px;border:0;border-radius:16px;font:700 18px "Noto Sans TC",sans-serif;color:#fff;background:linear-gradient(#ff8fa0,#ec6479);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 6px 14px rgba(236,100,121,.35);cursor:pointer}
 .go:disabled{opacity:.45;cursor:default}
 .go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.clear{display:block;width:100%;margin-top:10px;min-height:52px;border:2px solid var(--pink);border-radius:16px;font:700 16px "Noto Sans TC",sans-serif;color:var(--pink);background:var(--card);cursor:pointer}
+.clear:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .msg{min-height:1.6em;margin:10px 2px 0;font-size:15px}
 .msg.err{color:#d6455c}
 </style>
@@ -66,6 +68,7 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
     <p class="hint">順序不拘。兩張必須是同一張圖、同一支手機的截圖：一張有分享按鈕，一張有左上角箭頭。</p>
     <label class="opt"><input type="checkbox" id="crop" checked>自動裁掉上下的米色框</label>
     <button class="go" id="go" disabled>合成</button>
+    <button class="clear" id="clear" type="button">清空</button>
     <p class="msg" id="msg" role="status"></p>
   </section>
 
@@ -167,6 +170,7 @@ $('go').addEventListener('click',async()=>{
     const c=document.createElement('canvas');c.width=W;c.height=y1-y0;
     c.getContext('2d').putImageData(res,0,-y0);
     c.toBlob(bl=>{
+      if($('res').src.startsWith('blob:'))URL.revokeObjectURL($('res').src);
       $('res').src=URL.createObjectURL(bl);
       $('size').textContent=W+' × '+(y1-y0)+' px · PNG';
       $('out').classList.add('show');msg('');
@@ -174,6 +178,25 @@ $('go').addEventListener('click',async()=>{
       $('go').disabled=false;
     },'image/png');
   }catch(e){msg(e.message,true);$('go').disabled=false}
+});
+
+$('clear').addEventListener('click',()=>{
+  for(let i=0;i<2;i++){
+    if(imgs[i])URL.revokeObjectURL(imgs[i].src);
+    imgs[i]=null;
+    const s=$('s'+i);
+    s.querySelectorAll('img').forEach(e=>e.remove());
+    s.classList.remove('has');
+    $('f'+i).value='';
+  }
+  const res=$('res');
+  if(res.src.startsWith('blob:'))URL.revokeObjectURL(res.src);
+  res.removeAttribute('src');
+  $('out').classList.remove('show');
+  $('size').textContent='';
+  msg('');
+  $('go').disabled=true;
+  window.scrollTo({top:0,behavior:'smooth'});
 });
 }
 </script>
