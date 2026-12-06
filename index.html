@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>奇暖截圖合成</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 輕巧、甜、像遊戲裡的小工具
+   IDEA: 奇暖的拍照存圖面板——粉色圓角按鈕、星空底
+   PICTURE: 兩張截圖卡片 → 合成結果，本身就是畫面
+   COLOUR and TYPE: 夜空藍底、暖暖粉按鈕、銀白；Zen Maru Gothic 標題 + Noto Sans TC
+   LAYOUT: 單欄，手機優先：標題、兩格選圖、按鈕、結果 */
+:root{color-scheme:light dark;--bg:light-dark(#eef0fb,#141a3a);--card:light-dark(#fff,#1f2752);--ink:light-dark(#1e2246,#eef0ff);--mute:light-dark(#5b6190,#a9afd8);--pink:#f2788a;--pink2:#ffb3bd;--line:light-dark(#d6d9f0,#323b70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:radial-gradient(120% 90% at 80% 0%,#ffa3b2 0%,#e8607a 50%,#b93a5f 100%);color:#fff;padding:28px max(5vw,16px) 64px;position:relative;overflow:hidden}
+.top h1{font:700 clamp(28px,7vw,40px)/1.1 "Zen Maru Gothic",sans-serif;margin:0 0 8px;text-wrap:balance;text-shadow:0 2px 8px rgba(120,20,50,.25)}
+.top p{margin:0;max-width:34em;color:#fff3f5;text-shadow:0 1px 4px rgba(120,20,50,.3)}
+.stars{position:absolute;inset:0;pointer-events:none}
+</style>
+<header class="top">
+  <svg class="stars" aria-hidden="true" viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice">
+    <defs><path id="s" d="M0-6L1.4-1.4 6 0 1.4 1.4 0 6-1.4 1.4-6 0-1.4-1.4z" fill="#fff"/></defs>
+    <use href="#s" x="330" y="30" opacity=".9"/><use href="#s" x="370" y="80" transform="scale(1)" opacity=".5"/>
+    <use href="#s" x="280" y="110" opacity=".6"/><use href="#s" x="210" y="22" opacity=".4"/>
+    <use href="#s" x="385" y="135" opacity=".7"/><circle cx="250" cy="60" r="1.5" fill="#fff" opacity=".7"/>
+    <circle cx="350" cy="120" r="1.2" fill="#fff"/><circle cx="300" cy="70" r="1" fill="#fff"/>
+  </svg>
+  <h1>奇暖截圖合成</h1>
+  <p>把「分享畫面」和「返回箭頭畫面」兩張截圖合在一起，去掉按鈕、箭頭和名字欄，變成一張乾淨的圖。全部在手機上處理，圖片不會上傳。</p>
+</header>
+
+<style>
+main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:relative}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:0 10px 30px rgba(20,26,70,.15)}
+.slots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:9/16;max-height:340px;border:2px dashed var(--line);border-radius:16px;cursor:pointer;overflow:hidden;position:relative;color:var(--mute);font-size:14px;text-align:center;padding:8px}
+.slot:focus-within{outline:3px solid var(--pink);outline-offset:2px}
+.slot input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slot b{font-size:28px;color:var(--pink);line-height:1}
+.slot.has{border-style:solid;border-color:var(--pink2)}
+.hint{font-size:14px;color:var(--mute);margin:12px 2px 0}
+.opt{display:flex;align-items:center;gap:10px;margin:14px 2px 0;font-size:15px;min-height:44px}
+.opt input{width:22px;height:22px;accent-color:var(--pink)}
+.go{display:block;width:100%;margin-top:14px;min-height:52px;border:0;border-radius:16px;font:700 18px "Noto Sans TC",sans-serif;color:#fff;background:linear-gradient(#ff8fa0,#ec6479);box-shadow:inset 0 -3px 0 rgba(0,0,0,.12),0 6px 14px rgba(236,100,121,.35);cursor:pointer}
+.go:disabled{opacity:.45;cursor:default}
+.go:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.msg{min-height:1.6em;margin:10px 2px 0;font-size:15px}
+.msg.err{color:#d6455c}
+</style>
+<main>
+  <section class="panel">
+    <div class="slots">
+      <label class="slot" id="s0"><b>＋</b>第 1 張<br>（可一次選兩張）<input type="file" accept="image/*" multiple id="f0"></label>
+      <label class="slot" id="s1"><b>＋</b>第 2 張<input type="file" accept="image/*" id="f1"></label>
+    </div>
+    <p class="hint">順序不拘。兩張必須是同一張圖、同一支手機的截圖：一張有分享按鈕，一張有左上角箭頭。</p>
+    <label class="opt"><input type="checkbox" id="crop" checked>自動裁掉上下的米色框</label>
+    <button class="go" id="go" disabled>合成</button>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+
+<style>
+.out{margin-top:20px;display:none}
+.out.show{display:block}
+.out h2{font:700 22px/1.2 "Zen Maru Gothic",sans-serif;margin:0 0 4px}
+.out p{margin:0 0 12px;color:var(--mute);font-size:15px}
+.out img{display:block;width:100%;border-radius:16px;box-shadow:0 10px 30px rgba(20,26,70,.2);-webkit-touch-callout:default}
+.size{font-size:13px;color:var(--mute);margin-top:8px}
+</style>
+  <section class="out" id="out">
+    <h2>完成了</h2>
+    <p>長按圖片 →「儲存影像」或「加入照片」就能存到手機。電腦上按右鍵另存。</p>
+    <img id="res" alt="合成後的乾淨圖">
+    <div class="size" id="size"></div>
+  </section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const files=[null,null];
+const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
+
+function setSlot(i,f){
+  files[i]=f;const s=$('s'+i);
+  s.querySelectorAll('img').forEach(e=>e.remove());
+  if(f){const im=new Image();im.src=URL.createObjectURL(f);im.alt='';s.appendChild(im);s.classList.add('has')}
+  $('go').disabled=!(files[0]&&files[1]);
+}
+$('f0').addEventListener('change',e=>{const fs=e.target.files;if(!fs.length)return;setSlot(0,fs[0]);if(fs[1])setSlot(1,fs[1]);msg('')});
+$('f1').addEventListener('change',e=>{if(e.target.files[0])setSlot(1,e.target.files[0]);msg('')});
+
+function load(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('讀不到圖片'));im.src=URL.createObjectURL(f)})}
+function pixels(im,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);return x.getImageData(0,0,w,h)}
+
+// 二值遮罩的方框膨脹/侵蝕（可分離、用滑動計數）
+function box(m,W,H,r,mode){
+  const t=new Uint8Array(W*H),o=new Uint8Array(W*H),n=2*r+1;
+  for(let y=0;y<H;y++){let c=0;for(let x=-r;x<W+r;x++){const a=x+r,b=x-r-1;if(a<W&&a>=0)c+=m[y*W+a];if(b>=0&&b<W)c-=m[y*W+b];if(x>=0&&x<W)t[y*W+x]=mode?c>0:c===n}}
+  for(let x=0;x<W;x++){let c=0;for(let y=-r;y<H+r;y++){const a=y+r,b=y-r-1;if(a<H&&a>=0)c+=t[a*W+x];if(b>=0&&b<H)c-=t[b*W+x];if(y>=0&&y<H)o[y*W+x]=mode?c>0:c===n}}
+  return o;
+}
+function blur(m,W,H,r){ // 浮點方框模糊兩次 ≈ 高斯
+  let a=Float32Array.from(m),b=new Float32Array(W*H);
+  const pass=(src,dst,len,cnt,idx)=>{for(let j=0;j<cnt;j++){for(let i=0;i<len;i++){let s=0,n=0;
+    for(let t=Math.max(0,i-r);t<=Math.min(len-1,i+r);t++){s+=src[idx(j,t)];n++}dst[idx(j,i)]=s/n}}};
+  for(let k=0;k<2;k++){pass(a,b,W,H,(y,x)=>y*W+x);pass(b,a,H,W,(x,y)=>y*W+x)}
+  return a;
+}
+
+function merge(A,B,W,H){
+  const a=A.data,b=B.data,RW=Math.round(W*.3),RH=Math.round(H*.25);
+  let m=new Uint8Array(RW*RH);
+  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const i=(y*W+x)*4;const d=Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));m[y*RW+x]=d>40}
+  m=box(box(m,RW,RH,7,1),RW,RH,7,0); // closing
+  m=box(m,RW,RH,5,1);                // 包住陰影與 JPEG 雜訊
+  let cnt=0;for(const v of m)cnt+=v;
+  if(cnt<100)throw new Error('左上角找不到箭頭差異。確認兩張是同一張圖的兩種畫面。');
+  const g=(d,i)=>.299*d[i]+.587*d[i+1]+.114*d[i+2];
+  let ta=0,tb=0,k=0;
+  for(let y=1;y<RH-1;y++)for(let x=1;x<RW-1;x++){if(!m[y*RW+x])continue;const i=(y*W+x)*4,u=i-W*4,dn=i+W*4;
+    ta+=Math.abs(4*g(a,i)-g(a,u)-g(a,dn)-g(a,i-4)-g(a,i+4));tb+=Math.abs(4*g(b,i)-g(b,u)-g(b,dn)-g(b,i-4)-g(b,i+4));k++}
+  const [base,patch]=ta<tb?[A,B]:[B,A]; // 紋理少的那張有箭頭 → 當底
+  const out=new ImageData(new Uint8ClampedArray(base.data),W,H),o=out.data,p=patch.data;
+  const al=blur(m,RW,RH,4);
+  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++){const t=al[y*RW+x];if(t<=0.001)continue;const i=(y*W+x)*4;for(let c=0;c<3;c++)o[i+c]=o[i+c]*(1-t)+p[i+c]*t}
+  return out;
+}
+
+function cropRows(img,W,H){ // 找最長一段「不是米色框、不是黑邊」的列
+  const d=img.data;let best=[0,H-1],run=-1,bl=0;
+  for(let y=0;y<=H;y++){
+    let ok=false;
+    if(y<H){let be=0,sum=0,n=0;for(let x=0;x<W;x+=4){const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];sum+=R+G+B;n++;if(R>190&&G>175&&B>150&&R-B>12&&R-B<70)be++}ok=be/n<.6&&sum/n/3>40}
+    if(ok){if(run<0)run=y}else if(run>=0){if(y-run>bl){bl=y-run;best=[run,y-1]}run=-1}
+  }
+  if(bl<H*.4)return[0,H];
+  return[best[0]+2,best[1]-1];
+}
+
+$('go').addEventListener('click',async()=>{
+  $('go').disabled=true;msg('處理中…');
+  await new Promise(r=>setTimeout(r,30));
+  try{
+    const [ia,ib]=await Promise.all(files.map(load));
+    const W=ia.naturalWidth,H=ia.naturalHeight;
+    if(Math.abs(ib.naturalWidth/ib.naturalHeight-W/H)>.02)throw new Error('兩張比例不同，應該不是同一支手機的截圖。');
+    const res=merge(pixels(ia,W,H),pixels(ib,W,H),W,H);
+    let [y0,y1]=$('crop').checked?cropRows(res,W,H):[0,H];
+    const c=document.createElement('canvas');c.width=W;c.height=y1-y0;
+    c.getContext('2d').putImageData(res,0,-y0);
+    c.toBlob(bl=>{
+      $('res').src=URL.createObjectURL(bl);
+      $('size').textContent=W+' × '+(y1-y0)+' px · PNG';
+      $('out').classList.add('show');msg('');
+      $('out').scrollIntoView({behavior:'smooth',block:'start'});
+      $('go').disabled=false;
+    },'image/png');
+  }catch(e){msg(e.message,true);$('go').disabled=false}
+});
+}
+</script>
+</body>
+</html>
