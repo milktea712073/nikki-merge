@@ -88,19 +88,26 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
 <script>
 {
 const $=id=>document.getElementById(id);
-const files=[null,null];
+const imgs=[null,null];
 const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
 
-function setSlot(i,f){
-  files[i]=f;const s=$('s'+i);
+function decode(blob){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('圖片解碼失敗'));im.src=URL.createObjectURL(blob)})}
+async function setSlot(i,f){
+  const s=$('s'+i);
   s.querySelectorAll('img').forEach(e=>e.remove());
-  if(f){const im=new Image();im.src=URL.createObjectURL(f);im.alt='';s.appendChild(im);s.classList.add('has')}
-  $('go').disabled=!(files[0]&&files[1]);
+  imgs[i]=null;$('go').disabled=true;
+  try{
+    // 選完立刻讀進記憶體：Android 上檔案讀取權限可能之後就失效
+    const blob=new Blob([await f.arrayBuffer()],{type:f.type||'image/jpeg'});
+    const im=await decode(blob);
+    imgs[i]=im;
+    const pv=new Image();pv.src=im.src;pv.alt='';s.appendChild(pv);s.classList.add('has');
+  }catch(e){msg('第 '+(i+1)+' 張讀不到：'+(e.message||e.name),true)}
+  $('go').disabled=!(imgs[0]&&imgs[1]);
 }
 $('f0').addEventListener('change',e=>{const fs=e.target.files;if(!fs.length)return;setSlot(0,fs[0]);if(fs[1])setSlot(1,fs[1]);msg('')});
 $('f1').addEventListener('change',e=>{if(e.target.files[0])setSlot(1,e.target.files[0]);msg('')});
 
-function load(f){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('讀不到圖片'));im.src=URL.createObjectURL(f)})}
 function pixels(im,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);return x.getImageData(0,0,w,h)}
 
 // 二值遮罩的方框膨脹/侵蝕（可分離、用滑動計數）
@@ -152,7 +159,7 @@ $('go').addEventListener('click',async()=>{
   $('go').disabled=true;msg('處理中…');
   await new Promise(r=>setTimeout(r,30));
   try{
-    const [ia,ib]=await Promise.all(files.map(load));
+    const [ia,ib]=imgs;
     const W=ia.naturalWidth,H=ia.naturalHeight;
     if(Math.abs(ib.naturalWidth/ib.naturalHeight-W/H)>.02)throw new Error('兩張比例不同，應該不是同一支手機的截圖。');
     const res=merge(pixels(ia,W,H),pixels(ib,W,H),W,H);
