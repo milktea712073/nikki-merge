@@ -80,7 +80,7 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
 .out img{display:block;width:100%;border-radius:16px;box-shadow:0 10px 30px rgba(20,26,70,.2);-webkit-touch-callout:default}
 .size{font-size:13px;color:var(--mute);margin-top:8px}
 [hidden]{display:none!important}
-.acts{display:flex;gap:10px}
+.acts{display:flex;gap:10px;margin-top:16px}
 .acts button{flex:1 1 0;margin:0;min-height:48px}
 .out .msg{margin:6px 2px 8px}
 </style>
@@ -104,8 +104,8 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
 .rp-x:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
 dialog.rp-dlg{border:0;padding:0;background:transparent;color:var(--ink);width:min(560px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto}
 dialog.rp-dlg::backdrop{background:rgba(20,26,70,.55)}
-.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:10;width:64px;height:64px;padding:0;border:3px solid var(--pink2);border-radius:50%;background:#fff;overflow:hidden;cursor:pointer;box-shadow:0 6px 18px rgba(236,100,121,.4)}
-.fab img{display:block;width:100%;height:100%;object-fit:cover}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:10;display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 18px 4px 4px;border:2px solid var(--pink2);border-radius:999px;background:#fff;color:#d94d69;font:700 16px/1 "Noto Sans TC",sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(236,100,121,.4)}
+.fab img{display:block;flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
 .fab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .report label{display:block;font-size:15px;font-weight:700;margin:12px 2px 6px}
 .report label span{font-weight:400;color:var(--mute)}
@@ -118,7 +118,7 @@ dialog.rp-dlg::backdrop{background:rgba(20,26,70,.55)}
 .report .clear{margin-top:14px}
 .clear:disabled{opacity:.45;cursor:default}
 .fine{font-size:13px;color:var(--mute);margin:8px 2px 0}
-footer{text-align:center;font-size:13px;line-height:1.7;color:var(--mute);padding:0 16px 96px}
+footer{text-align:center;font-size:13px;line-height:1.7;color:var(--mute);padding:0 16px calc(96px + env(safe-area-inset-bottom))}
 footer p{margin:0 0 4px}
 </style>
 </main>
@@ -128,7 +128,7 @@ footer p{margin:0 0 4px}
   <p>© 2026 IG: baicha_nikki</p>
 </footer>
 
-<button class="fab" id="fab" type="button" aria-label="回報問題 / 建議" aria-haspopup="dialog"><img id="fabImg" src="report-btn.gif" alt="" width="64" height="64"></button>
+<button class="fab" id="fab" type="button" aria-label="回報問題或建議" aria-haspopup="dialog"><img id="fabImg" src="report-btn.gif" alt="" width="40" height="40"><span>回報</span></button>
 <dialog class="rp-dlg" id="rpDlg" aria-labelledby="rpTitle">
   <section class="panel report" id="report">
     <div class="rp-head">
