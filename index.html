@@ -97,7 +97,7 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
       <label class="slot" id="s1"><b>＋</b>第 2 張<input type="file" accept="image/*" id="f1"></label>
     </div>
     <p class="hint">順序不拘。兩張必須是同一張圖、同一支手機的截圖：一張有分享按鈕，一張有左上角箭頭。</p>
-    <label class="opt"><input type="checkbox" id="crop" checked>自動裁掉上下的米色框</label>
+    <label class="opt"><input type="checkbox" id="crop" checked>自動裁掉邊緣</label>
     <button class="go" id="go" disabled>合成</button>
     <button class="clear" id="clear" type="button">清空</button>
     <p class="msg" id="msg" role="status"></p>
@@ -154,7 +154,7 @@ footer p{margin:0 0 4px}
 </style>
 </main>
 <footer>
-  <p>圖片只在你的手機上處理，不會上傳；只有主動送出回報時，填寫的內容和勾選的截圖才會傳給作者。</p>
+  <p>圖片只在你的手機上處理，不會上傳；只有主動送出回報時，填寫的內容和勾選的截圖與合成結果才會傳給作者。</p>
   <p>本工具為玩家自製，與《奇蹟暖暖》官方無關，遊戲圖片版權歸官方所有。</p>
   <p>© 2026 IG: baicha_nikki</p>
 </footer>
@@ -169,10 +169,11 @@ footer p{margin:0 0 4px}
     <label for="rpText">內容</label>
     <textarea id="rpText" maxlength="1000" required></textarea>
     <div class="count" id="rpCount">還可以輸入 1000 字</div>
-    <label class="opt"><input type="checkbox" id="rpAttach" disabled>附上這次合成用的兩張截圖</label>
+    <label class="opt"><input type="checkbox" id="rpAttach" disabled>附上這次的截圖和合成結果（共 3 張）</label>
+    <p class="fine">分享畫面的截圖會包含你的遊戲暱稱與 ID</p>
     <button class="clear" id="rpSend" type="button" disabled>送出</button>
     <p class="msg" id="rpMsg" role="status"></p>
-    <p class="fine">送出時會附上你填寫的內容與瀏覽器類型；勾選附圖時，兩張截圖也會傳給作者。</p>
+    <p class="fine">送出時會附上你填寫的內容與瀏覽器類型；勾選附圖時，截圖與合成結果也會傳給作者。</p>
   </section>
 </dialog>
 
@@ -181,7 +182,7 @@ footer p{margin:0 0 4px}
 // 共用的放在最外層（不包在 { } 裡），後面幾段才用得到
 const $=id=>document.getElementById(id);
 const imgs=[null,null];
-let lastBlob=null,lastName='';
+let lastBlob=null,lastName='',lastFrom=[null,null];
 const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
 
 function decodeURL(url){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('Image 無法解碼'));im.src=url})}
@@ -257,15 +258,15 @@ function merge(A,B,W,H){
   return out;
 }
 
-function cropRows(img,W,H){ // 找最長一段「不是米色框、不是黑邊」的列
-  const d=img.data;let best=[0,H-1],run=-1,bl=0;
-  for(let y=0;y<=H;y++){
-    let ok=false;
-    if(y<H){let be=0,sum=0,n=0;for(let x=0;x<W;x+=4){const i=(y*W+x)*4,R=d[i],G=d[i+1],B=d[i+2];sum+=R+G+B;n++;if(R>190&&G>175&&B>150&&R-B>12&&R-B<70)be++}ok=be/n<.6&&sum/n/3>40}
-    if(ok){if(run<0)run=y}else if(run>=0){if(y-run>bl){bl=y-run;best=[run,y-1]}run=-1}
-  }
-  if(bl<H*.4)return[0,H];
-  return[best[0]+2,best[1]-1];
+function cropRect(img,W,H){ // 找出遊戲畫面範圍：不是黑邊、也不是米色框的最長一段（先找欄、再找列）
+  const d=img.data;
+  const isBg=i=>{const R=d[i],G=d[i+1],B=d[i+2];return Math.max(R,G,B)<25||(R>190&&G>175&&B>150&&R-B>12&&R-B<70)};
+  const longest=ok=>{let best=[0,ok.length-1],bl=0,run=-1;for(let k=0;k<=ok.length;k++){if(k<ok.length&&ok[k]){if(run<0)run=k}else if(run>=0){if(k-run>bl){bl=k-run;best=[run,k-1]}run=-1}}return[best,bl]};
+  const col=[];for(let x=0;x<W;x++){let n=0,c=0;for(let y=0;y<H;y+=4){c++;if(!isBg((y*W+x)*4))n++}col[x]=n/c>.6}
+  let [[x0,x1],cl]=longest(col);if(cl<W*.4){x0=0;x1=W-1}
+  const row=[];for(let y=0;y<H;y++){let n=0,c=0;for(let x=x0;x<=x1;x+=4){c++;if(!isBg((y*W+x)*4))n++}row[y]=n/c>.6}
+  let [[y0,y1],rl]=longest(row);if(rl<H*.4){y0=0;y1=H-1}
+  return{x:x0+2,y:y0+2,w:x1-x0-3,h:y1-y0-3};
 }
 
 $('go').addEventListener('click',async()=>{
@@ -276,14 +277,15 @@ $('go').addEventListener('click',async()=>{
     const W=ia.naturalWidth,H=ia.naturalHeight;
     if(Math.abs(ib.naturalWidth/ib.naturalHeight-W/H)>.02)throw new Error('兩張比例不同，應該不是同一支手機的截圖。');
     const res=merge(pixels(ia,W,H),pixels(ib,W,H),W,H);
-    let [y0,y1]=$('crop').checked?cropRows(res,W,H):[0,H];
-    const c=document.createElement('canvas');c.width=W;c.height=y1-y0;
-    c.getContext('2d').putImageData(res,0,-y0);
+    const R=$('crop').checked?cropRect(res,W,H):{x:0,y:0,w:W,h:H};
+    const c=document.createElement('canvas');c.width=R.w;c.height=R.h;
+    c.getContext('2d').putImageData(res,-R.x,-R.y);
     c.toBlob(bl=>{
       if($('res').src.startsWith('blob:'))URL.revokeObjectURL($('res').src);
       $('res').src=URL.createObjectURL(bl);
       lastBlob=bl;lastName=fileName();$('outmsg').textContent='';
-      $('size').textContent=W+' × '+(y1-y0)+' px · PNG';
+      lastFrom=[ia,ib]; // 記住這張結果是用哪兩張圖合成的（回報附圖用）
+      $('size').textContent=R.w+' × '+R.h+' px · PNG';
       $('out').classList.add('show');msg('');
       $('out').scrollIntoView({behavior:'smooth',block:'start'});
       $('go').disabled=false;
@@ -392,6 +394,11 @@ $('rpSend').addEventListener('click',async()=>{
       const fd=new FormData();
       fd.append('payload_json',JSON.stringify(payload));
       for(let i=0;i<2;i++)fd.append('files['+i+']',await toJpeg(imgs[i]),'screenshot'+(i+1)+'.jpg');
+      // 合成結果：有按過合成、而且是用目前這兩張圖合成的才附上
+      if(lastBlob&&lastFrom[0]===imgs[0]&&lastFrom[1]===imgs[1]){
+        const u=URL.createObjectURL(lastBlob);
+        try{fd.append('files[2]',await toJpeg(await decodeURL(u)),'result.jpg')}finally{URL.revokeObjectURL(u)}
+      }
       opts={method:'POST',body:fd};
     }else{
       opts={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)};
