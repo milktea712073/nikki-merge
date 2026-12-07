@@ -2,6 +2,35 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script>
+// 錯誤橫幅：只用最舊的語法（var、function），確保舊瀏覽器也能執行
+(function(){
+  var box=null;
+  function addLine(text){
+    if(!box){
+      box=document.createElement('div');
+      box.setAttribute('role','alert');
+      box.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483647;max-height:50vh;overflow:auto;margin:0;padding:6px 10px;background:#c62828;color:#fff;font:14px/1.5 sans-serif;white-space:pre-wrap;word-break:break-all';
+      (document.body||document.documentElement).appendChild(box);
+    }
+    var line=document.createElement('div');
+    line.textContent=text;
+    box.appendChild(line);
+  }
+  window.onerror=function(message,source,lineno,colno){
+    addLine('錯誤：'+message+'（'+(lineno||0)+':'+(colno||0)+'）');
+  };
+  window.addEventListener('unhandledrejection',function(e){
+    var r=e&&e.reason,m=r&&r.message?r.message:String(r);
+    var ln=r&&(r.line||r.lineNumber)||0,col=r&&(r.column||r.columnNumber)||0;
+    addLine('Promise 錯誤：'+m+'（'+ln+':'+col+'）');
+  });
+  // <head> 階段出錯時橫幅先掛在 <html>，等 <body> 出現再移進去
+  document.addEventListener('DOMContentLoaded',function(){
+    if(box&&box.parentNode!==document.body)document.body.insertBefore(box,document.body.firstChild);
+  });
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>遊光長廊去按鈕工具</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -148,8 +177,8 @@ footer p{margin:0 0 4px}
 </dialog>
 
 <script>
-{
-const WEBHOOK_URL='https://discord.com/api/webhooks/1579344888200298567/SiRfREFSOr2g0rIAlJ_r49NhR5VY09xEa8MIBDsX6KtZ3tRJi31of1VQ2Jc8_HzL5dW5';
+// ── 第一段：共用變數與函式、選圖、合成 ──
+// 共用的放在最外層（不包在 { } 裡），後面幾段才用得到
 const $=id=>document.getElementById(id);
 const imgs=[null,null];
 let lastBlob=null,lastName='';
@@ -262,6 +291,15 @@ $('go').addEventListener('click',async()=>{
   }catch(e){msg(e.message,true);$('go').disabled=false}
 });
 
+function fileName(){ // 本地時間 nikki_YYYYMMDD_HHMMSS.png
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return 'nikki_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.png';
+}
+const outMsg=(t,err)=>{$('outmsg').textContent=t;$('outmsg').className='msg'+(err?' err':'')};
+</script>
+
+<script>
+// ── 第二段：下載、分享、清空 ──
 $('clear').addEventListener('click',()=>{
   for(let i=0;i<2;i++){
     if(imgs[i])URL.revokeObjectURL(imgs[i].src);
@@ -283,12 +321,6 @@ $('clear').addEventListener('click',()=>{
   window.scrollTo({top:0,behavior:'smooth'});
 });
 
-// ── 下載與分享 ──
-function fileName(){ // 本地時間 nikki_YYYYMMDD_HHMMSS.png
-  const d=new Date(),p=n=>String(n).padStart(2,'0');
-  return 'nikki_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.png';
-}
-const outMsg=(t,err)=>{$('outmsg').textContent=t;$('outmsg').className='msg'+(err?' err':'')};
 let canShareFiles=false;
 try{canShareFiles=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'test.png',{type:'image/png'})]}))}catch(e){}
 $('sh').hidden=!canShareFiles;
@@ -306,6 +338,11 @@ $('sh').addEventListener('click',async()=>{
   catch(e){if(e.name!=='AbortError')outMsg('分享失敗，請改用下載或長按圖片',true)}
 });
 
+</script>
+
+<script>
+// ── 第三段：回報 ──
+const WEBHOOK_URL='https://discord.com/api/webhooks/1579344888200298567/SiRfREFSOr2g0rIAlJ_r49NhR5VY09xEa8MIBDsX6KtZ3tRJi31of1VQ2Jc8_HzL5dW5';
 // ── 回報（Discord Webhook）──
 const COOLDOWN=60000,LAST_KEY='nikkiReportLast',MAX_TEXT=1000;
 let sending=false;
@@ -378,7 +415,6 @@ dlg.addEventListener('close',()=>$('fab').focus());
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){
   const fi=$('fabImg'),still=()=>{try{const c=document.createElement('canvas');c.width=fi.naturalWidth;c.height=fi.naturalHeight;c.getContext('2d').drawImage(fi,0,0);fi.src=c.toDataURL('image/png')}catch(e){}};
   fi.complete&&fi.naturalWidth?still():fi.addEventListener('load',still,{once:true});
-}
 }
 </script>
 </body>
