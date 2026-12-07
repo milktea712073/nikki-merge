@@ -12,8 +12,10 @@
    PICTURE: 兩張截圖卡片 → 合成結果，本身就是畫面
    COLOUR and TYPE: 夜空藍底、暖暖粉按鈕、銀白；Zen Maru Gothic 標題 + Noto Sans TC
    LAYOUT: 單欄，手機優先：標題、兩格選圖、按鈕、結果 */
-:root{color-scheme:light dark;--bg:light-dark(#eef0fb,#141a3a);--card:light-dark(#fff,#1f2752);--ink:light-dark(#1e2246,#eef0ff);--mute:light-dark(#5b6190,#a9afd8);--pink:#f2788a;--pink2:#ffb3bd;--line:light-dark(#d6d9f0,#323b70)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:#eef0fb;--card:#fff;--ink:#1e2246;--mute:#5b6190;--pink:#f2788a;--pink2:#ffb3bd;--line:#d6d9f0}
+@media (prefers-color-scheme:dark){:root{--bg:#141a3a;--card:#1f2752;--ink:#eef0ff;--mute:#a9afd8;--line:#323b70}}
+:root[data-theme=light]{color-scheme:light;--bg:#eef0fb;--card:#fff;--ink:#1e2246;--mute:#5b6190;--line:#d6d9f0}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141a3a;--card:#1f2752;--ink:#eef0ff;--mute:#a9afd8;--line:#323b70}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -24,7 +26,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC"
 .top{background:radial-gradient(120% 90% at 80% 0%,#ffa3b2 0%,#e8607a 50%,#b93a5f 100%);color:#fff;padding:28px max(5vw,16px) 64px;position:relative;overflow:hidden}
 .top h1{font:700 clamp(28px,7vw,40px)/1.1 "Zen Maru Gothic",sans-serif;margin:0 0 8px;text-wrap:balance;text-shadow:0 2px 8px rgba(120,20,50,.25)}
 .top p{margin:0;max-width:34em;color:#fff3f5;text-shadow:0 1px 4px rgba(120,20,50,.3)}
-.stars{position:absolute;inset:0;pointer-events:none}
+.stars{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
 </style>
 <header class="top">
   <svg class="stars" aria-hidden="true" viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice">
@@ -44,8 +46,8 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
 .slots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 .slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:9/16;max-height:340px;border:2px dashed var(--line);border-radius:16px;cursor:pointer;overflow:hidden;position:relative;color:var(--mute);font-size:14px;text-align:center;padding:8px}
 .slot:focus-within{outline:3px solid var(--pink);outline-offset:2px}
-.slot input{position:absolute;opacity:0;inset:0;cursor:pointer}
-.slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slot input{position:absolute;opacity:0;top:0;left:0;width:100%;height:100%;cursor:pointer}
+.slot img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
 .slot b{font-size:28px;color:var(--pink);line-height:1}
 .slot.has{border-style:solid;border-color:var(--pink2)}
 .hint{font-size:14px;color:var(--mute);margin:12px 2px 0}
@@ -153,22 +155,42 @@ const imgs=[null,null];
 let lastBlob=null,lastName='';
 const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
 
-function decode(blob){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('圖片解碼失敗'));im.src=URL.createObjectURL(blob)})}
+function decodeURL(url){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('Image 無法解碼'));im.src=url})}
+function readDataURL(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error||new Error('FileReader 失敗'));r.readAsDataURL(f)})}
+const errText=e=>((e&&e.name)||'Error')+'：'+((e&&e.message)||'（無訊息）');
+// 兩段式讀檔：先 arrayBuffer → Blob → objectURL → Image；任何一步失敗就改用 FileReader data URL → Image
+async function readImage(f){
+  let step='',err1;
+  try{
+    step='步驟 1 arrayBuffer';const buf=await f.arrayBuffer();
+    step='步驟 2 Blob';const blob=new Blob([buf],{type:f.type||'image/jpeg'});
+    step='步驟 3 objectURL';const url=URL.createObjectURL(blob);
+    step='步驟 4 Image 解碼';return await decodeURL(url);
+  }catch(e){err1=step+' 失敗（'+errText(e)+'）'}
+  try{
+    step='備用步驟 1 FileReader';const url=await readDataURL(f);
+    step='備用步驟 2 Image 解碼';return await decodeURL(url);
+  }catch(e){throw new Error(err1+'；'+step+' 失敗（'+errText(e)+'）')}
+}
+// 兩格各自的狀態，一起顯示在訊息列
+const slotSt=[{t:'',err:false},{t:'',err:false}];
+function slotMsg(i,t,err){slotSt[i]={t,err:!!err};const on=slotSt.filter(x=>x.t);msg(on.map(x=>x.t).join(' ／ '),on.some(x=>x.err))}
 async function setSlot(i,f){
   const s=$('s'+i);
   s.querySelectorAll('img').forEach(e=>e.remove());
   imgs[i]=null;$('go').disabled=true;
+  slotMsg(i,'第 '+(i+1)+' 張：'+f.name+'、'+(f.type||'（無 type）')+'、'+Math.round(f.size/1024)+' KB，讀取中…');
   try{
     // 選完立刻讀進記憶體：Android 上檔案讀取權限可能之後就失效
-    const blob=new Blob([await f.arrayBuffer()],{type:f.type||'image/jpeg'});
-    const im=await decode(blob);
+    const im=await readImage(f);
     imgs[i]=im;
+    slotMsg(i,'第 '+(i+1)+' 張 OK（'+im.naturalWidth+'×'+im.naturalHeight+'）');
     const pv=new Image();pv.src=im.src;pv.alt='';s.appendChild(pv);s.classList.add('has');
-  }catch(e){msg('第 '+(i+1)+' 張讀不到：'+(e.message||e.name),true)}
+  }catch(e){slotMsg(i,'第 '+(i+1)+' 張讀不到：'+e.message,true)}
   $('go').disabled=!(imgs[0]&&imgs[1]);
 }
-$('f0').addEventListener('change',e=>{const fs=e.target.files;if(!fs.length)return;setSlot(0,fs[0]);if(fs[1])setSlot(1,fs[1]);msg('')});
-$('f1').addEventListener('change',e=>{if(e.target.files[0])setSlot(1,e.target.files[0]);msg('')});
+$('f0').addEventListener('change',e=>{const fs=e.target.files;if(!fs||!fs.length){msg('沒有收到檔案',true);return}setSlot(0,fs[0]);if(fs[1])setSlot(1,fs[1])});
+$('f1').addEventListener('change',e=>{const fs=e.target.files;if(!fs||!fs.length){msg('沒有收到檔案',true);return}setSlot(1,fs[0])});
 
 function pixels(im,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,w,h);return x.getImageData(0,0,w,h)}
 
@@ -255,6 +277,7 @@ $('clear').addEventListener('click',()=>{
   $('out').classList.remove('show');
   $('size').textContent='';
   lastBlob=null;$('outmsg').textContent='';
+  slotSt[0]={t:'',err:false};slotSt[1]={t:'',err:false};
   msg('');
   $('go').disabled=true;
   window.scrollTo({top:0,behavior:'smooth'});
