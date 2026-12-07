@@ -318,7 +318,7 @@ $('rpSend').addEventListener('click',async()=>{
   if(getLast()+COOLDOWN>Date.now()){updateReport();return}
   const time=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
   const ua=navigator.userAgent.slice(0,300);
-  const head='📮 **遊光長廊去按鈕工具：回報**\n**內容：**\n';
+  const head='📮 **遊光長廊去按鈕工具**\n**回報內容：**\n';
   const tail='\n\n**送出時間：**'+time+'（台灣時間）\n**瀏覽器：**'+ua;
   let body=text;
   const room=2000-head.length-tail.length;
