@@ -97,8 +97,16 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
   </section>
 
 <style>
-.report{margin-top:24px}
-.report h2{font:700 22px/1.2 "Zen Maru Gothic",sans-serif;margin:0 0 12px}
+.report{margin:0}
+.rp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}
+.report h2{font:700 22px/1.2 "Zen Maru Gothic",sans-serif;margin:0}
+.rp-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--mute);font-size:22px;line-height:1;cursor:pointer}
+.rp-x:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+dialog.rp-dlg{border:0;padding:0;background:transparent;color:var(--ink);width:min(560px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 24px);overflow:auto}
+dialog.rp-dlg::backdrop{background:rgba(20,26,70,.55)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:10;width:64px;height:64px;padding:0;border:3px solid var(--pink2);border-radius:50%;background:#fff;overflow:hidden;cursor:pointer;box-shadow:0 6px 18px rgba(236,100,121,.4)}
+.fab img{display:block;width:100%;height:100%;object-fit:cover}
+.fab:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .report label{display:block;font-size:15px;font-weight:700;margin:12px 2px 6px}
 .report label span{font-weight:400;color:var(--mute)}
 .report textarea,.report input{display:block;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -108,10 +116,18 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
 .report .clear{margin-top:14px}
 .clear:disabled{opacity:.45;cursor:default}
 .fine{font-size:13px;color:var(--mute);margin:8px 2px 0}
-footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 28px}
+footer{text-align:center;font-size:13px;color:var(--mute);padding:0 96px 28px}
 </style>
+</main>
+<footer>本工具為玩家自製，與《奇蹟暖暖》官方無關。</footer>
+
+<button class="fab" id="fab" type="button" aria-label="回報問題 / 建議" aria-haspopup="dialog"><img id="fabImg" src="report-btn.gif" alt="" width="64" height="64"></button>
+<dialog class="rp-dlg" id="rpDlg" aria-labelledby="rpTitle">
   <section class="panel report" id="report">
-    <h2>回報問題 / 建議</h2>
+    <div class="rp-head">
+      <h2 id="rpTitle">回報問題 / 建議</h2>
+      <button class="rp-x" id="rpClose" type="button" aria-label="關閉">✕</button>
+    </div>
     <label for="rpText">內容</label>
     <textarea id="rpText" maxlength="1000" required></textarea>
     <div class="count" id="rpCount">還可以輸入 1000 字</div>
@@ -121,8 +137,7 @@ footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 28px}
     <p class="msg" id="rpMsg" role="status"></p>
     <p class="fine">送出時會附上你填寫的內容、聯絡方式（若有填）與瀏覽器類型。</p>
   </section>
-</main>
-<footer>本工具為玩家自製，與《奇蹟暖暖》官方無關。</footer>
+</dialog>
 
 <script>
 {
@@ -304,6 +319,18 @@ $('rpSend').addEventListener('click',async()=>{
   }catch(e){rpMsg('傳送失敗，請稍後再試',true)}
   sending=false;updateReport();
 });
+
+// ── 右下角按鈕開啟回報視窗 ──
+const dlg=$('rpDlg');
+$('fab').addEventListener('click',()=>{dlg.showModal();$('rpText').focus()});
+$('rpClose').addEventListener('click',()=>dlg.close());
+dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()}); // 點視窗外關閉
+dlg.addEventListener('close',()=>$('fab').focus());
+// 系統開了「減少動態效果」時，把動圖換成靜止的第一格
+if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+  const fi=$('fabImg'),still=()=>{try{const c=document.createElement('canvas');c.width=fi.naturalWidth;c.height=fi.naturalHeight;c.getContext('2d').drawImage(fi,0,0);fi.src=c.toDataURL('image/png')}catch(e){}};
+  fi.complete&&fi.naturalWidth?still():fi.addEventListener('load',still,{once:true});
+}
 }
 </script>
 </body>
