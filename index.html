@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>奇暖截圖合成</title>
+<title>遊光長廊去按鈕工具</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Zen+Maru+Gothic:wght@700&display=swap" rel="stylesheet">
 <style>
@@ -34,8 +34,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC"
     <use href="#s" x="385" y="135" opacity=".7"/><circle cx="250" cy="60" r="1.5" fill="#fff" opacity=".7"/>
     <circle cx="350" cy="120" r="1.2" fill="#fff"/><circle cx="300" cy="70" r="1" fill="#fff"/>
   </svg>
-  <h1>奇暖截圖合成</h1>
-  <p>把「分享畫面」和「返回箭頭畫面」兩張截圖合在一起，去掉按鈕、箭頭和名字欄，變成一張乾淨的圖。全部在手機上處理，圖片不會上傳。</p>
+  <h1>遊光長廊去按鈕工具</h1>
+  <p>把遊光長廊的「分享畫面」和「返回箭頭畫面」兩張截圖合在一起，去掉按鈕、箭頭和名字欄，變成一張乾淨的圖。全部在手機上處理，圖片不會上傳，作者也拿不到你的個人資料；只有你主動送出回報時，填寫的內容才會傳給作者。</p>
 </header>
 
 <style>
@@ -79,19 +79,57 @@ main{max-width:640px;margin:-40px auto 0;padding:0 max(4vw,14px) 48px;position:r
 .out p{margin:0 0 12px;color:var(--mute);font-size:15px}
 .out img{display:block;width:100%;border-radius:16px;box-shadow:0 10px 30px rgba(20,26,70,.2);-webkit-touch-callout:default}
 .size{font-size:13px;color:var(--mute);margin-top:8px}
+[hidden]{display:none!important}
+.acts{display:flex;gap:10px}
+.acts button{flex:1 1 0;margin:0;min-height:48px}
+.out .msg{margin:6px 2px 8px}
 </style>
   <section class="out" id="out">
     <h2>完成了</h2>
-    <p>長按圖片 →「儲存影像」或「加入照片」就能存到手機。電腦上按右鍵另存。</p>
+    <p>按下載存檔，或長按圖片儲存。若在 LINE、IG、FB 裡打開無法儲存，請從右上角選單改用 Chrome 開啟。</p>
+    <div class="acts">
+      <button class="go" id="dl" type="button">下載</button>
+      <button class="clear" id="sh" type="button" hidden>分享</button>
+    </div>
+    <p class="msg" id="outmsg" role="status"></p>
     <img id="res" alt="合成後的乾淨圖">
     <div class="size" id="size"></div>
   </section>
+
+<style>
+.report{margin-top:24px}
+.report h2{font:700 22px/1.2 "Zen Maru Gothic",sans-serif;margin:0 0 12px}
+.report label{display:block;font-size:15px;font-weight:700;margin:12px 2px 6px}
+.report label span{font-weight:400;color:var(--mute)}
+.report textarea,.report input{display:block;width:100%;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif}
+.report textarea{resize:vertical;min-height:110px}
+.report textarea:focus-visible,.report input:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+.count{font-size:13px;color:var(--mute);text-align:right;margin:4px 2px 0}
+.report .clear{margin-top:14px}
+.clear:disabled{opacity:.45;cursor:default}
+.fine{font-size:13px;color:var(--mute);margin:8px 2px 0}
+footer{text-align:center;font-size:13px;color:var(--mute);padding:0 16px 28px}
+</style>
+  <section class="panel report" id="report">
+    <h2>回報問題 / 建議</h2>
+    <label for="rpText">內容</label>
+    <textarea id="rpText" maxlength="1000" required></textarea>
+    <div class="count" id="rpCount">還可以輸入 1000 字</div>
+    <label for="rpContact">聯絡方式 <span>（選填）</span></label>
+    <input id="rpContact" maxlength="100" placeholder="例如 Discord ID" autocomplete="off">
+    <button class="clear" id="rpSend" type="button" disabled>送出</button>
+    <p class="msg" id="rpMsg" role="status"></p>
+    <p class="fine">送出時會附上你填寫的內容、聯絡方式（若有填）與瀏覽器類型。</p>
+  </section>
 </main>
+<footer>本工具為玩家自製，與《奇蹟暖暖》官方無關。</footer>
 
 <script>
 {
+const WEBHOOK_URL='https://discord.com/api/webhooks/1579344888200298567/SiRfREFSOr2g0rIAlJ_r49NhR5VY09xEa8MIBDsX6KtZ3tRJi31of1VQ2Jc8_HzL5dW5';
 const $=id=>document.getElementById(id);
 const imgs=[null,null];
+let lastBlob=null,lastName='';
 const msg=(t,err)=>{$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')};
 
 function decode(blob){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('圖片解碼失敗'));im.src=URL.createObjectURL(blob)})}
@@ -172,6 +210,7 @@ $('go').addEventListener('click',async()=>{
     c.toBlob(bl=>{
       if($('res').src.startsWith('blob:'))URL.revokeObjectURL($('res').src);
       $('res').src=URL.createObjectURL(bl);
+      lastBlob=bl;lastName=fileName();$('outmsg').textContent='';
       $('size').textContent=W+' × '+(y1-y0)+' px · PNG';
       $('out').classList.add('show');msg('');
       $('out').scrollIntoView({behavior:'smooth',block:'start'});
@@ -194,9 +233,76 @@ $('clear').addEventListener('click',()=>{
   res.removeAttribute('src');
   $('out').classList.remove('show');
   $('size').textContent='';
+  lastBlob=null;$('outmsg').textContent='';
   msg('');
   $('go').disabled=true;
   window.scrollTo({top:0,behavior:'smooth'});
+});
+
+// ── 下載與分享 ──
+function fileName(){ // 本地時間 nikki_YYYYMMDD_HHMMSS.png
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  return 'nikki_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'_'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.png';
+}
+const outMsg=(t,err)=>{$('outmsg').textContent=t;$('outmsg').className='msg'+(err?' err':'')};
+let canShareFiles=false;
+try{canShareFiles=!!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/png'})],'test.png',{type:'image/png'})]}))}catch(e){}
+$('sh').hidden=!canShareFiles;
+
+$('dl').addEventListener('click',()=>{
+  if(!lastBlob)return;
+  const u=URL.createObjectURL(lastBlob),a=document.createElement('a');
+  a.href=u;a.download=lastName;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),10000);
+});
+$('sh').addEventListener('click',async()=>{
+  if(!lastBlob)return;
+  outMsg('');
+  try{await navigator.share({files:[new File([lastBlob],lastName,{type:'image/png'})]})}
+  catch(e){if(e.name!=='AbortError')outMsg('分享失敗，請改用下載或長按圖片',true)}
+});
+
+// ── 回報（Discord Webhook）──
+const COOLDOWN=60000,LAST_KEY='nikkiReportLast',MAX_TEXT=1000;
+let sending=false;
+const getLast=()=>{try{return +localStorage.getItem(LAST_KEY)||0}catch(e){return 0}};
+const setLast=()=>{try{localStorage.setItem(LAST_KEY,String(Date.now()))}catch(e){}};
+const rpMsg=(t,err)=>{$('rpMsg').textContent=t;$('rpMsg').className='msg'+(err?' err':'')};
+function updateReport(){
+  const len=$('rpText').value.length;
+  $('rpCount').textContent='還可以輸入 '+Math.max(0,MAX_TEXT-len)+' 字';
+  if(sending)return;
+  const left=Math.ceil((getLast()+COOLDOWN-Date.now())/1000);
+  if(left>0&&left<=COOLDOWN/1000){$('rpSend').disabled=true;$('rpSend').textContent='請稍候 '+left+' 秒';return}
+  $('rpSend').textContent='送出';
+  $('rpSend').disabled=!$('rpText').value.trim();
+}
+$('rpText').addEventListener('input',updateReport);
+setInterval(updateReport,1000);
+updateReport();
+
+$('rpSend').addEventListener('click',async()=>{
+  const text=$('rpText').value.trim().slice(0,MAX_TEXT);
+  if(!text||sending)return;
+  if(getLast()+COOLDOWN>Date.now()){updateReport();return}
+  const contact=$('rpContact').value.trim().slice(0,100)||'未提供';
+  const time=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
+  const ua=navigator.userAgent.slice(0,300);
+  const head='📮 **遊光長廊去按鈕工具：回報**\n**內容：**\n';
+  const tail='\n\n**聯絡方式：**'+contact+'\n**送出時間：**'+time+'（台灣時間）\n**瀏覽器：**'+ua;
+  let body=text;
+  const room=2000-head.length-tail.length;
+  if(body.length>room)body=body.slice(0,Math.max(0,room-1))+'…';
+  sending=true;$('rpSend').disabled=true;$('rpSend').textContent='傳送中…';rpMsg('');
+  try{
+    const r=await fetch(WEBHOOK_URL,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({content:head+body+tail,allowed_mentions:{parse:[]}})});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    setLast();
+    $('rpText').value='';$('rpContact').value='';
+    rpMsg('已送出，謝謝！');
+  }catch(e){rpMsg('傳送失敗，請稍後再試',true)}
+  sending=false;updateReport();
 });
 }
 </script>
