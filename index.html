@@ -303,6 +303,7 @@ $('go').addEventListener('click',async()=>{
       $('out').classList.add('show');msg('');
       $('out').scrollIntoView({behavior:'smooth',block:'start'});
       $('go').disabled=false;
+      try{navigator.sendBeacon('https://nikki-traffic-report.baicha-lab.workers.dev/count')}catch(e){} // 合成次數 +1，不帶資料；失敗就算了
     },'image/png');
   }catch(e){msg(e.message,true);$('go').disabled=false}
 });
