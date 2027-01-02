@@ -439,6 +439,21 @@ if(matchMedia('(prefers-reduced-motion: reduce)').matches){
   fi.complete&&fi.naturalWidth?still():fi.addEventListener('load',still,{once:true});
 }
 </script>
+<script>
+// 瀏覽計數：只送出是不是新造訪、來源網域、裝置類型，不用 cookie，不含個人資料
+(()=>{
+  const send=()=>{try{
+    let v=1,r='';
+    try{if(sessionStorage.getItem('nikki-merge-visit'))v=0;else sessionStorage.setItem('nikki-merge-visit','1')}catch(e){} // 同一個分頁重新整理不重算造訪
+    try{r=new URL(document.referrer).hostname}catch(e){}
+    const ua=navigator.userAgent,
+      d=/iPad|Tablet|Android(?!.*Mobile)/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'tablet':/Mobi|Android/.test(ua)?'mobile':'desktop';
+    navigator.sendBeacon('https://nikki-traffic-report.baicha-lab.workers.dev/view',`v=${v}&r=${r}&d=${d}`);
+  }catch(e){}};
+  // 瀏覽器預先載入、還沒真的打開時先不算
+  document.prerendering?document.addEventListener('prerenderingchange',send,{once:true}):send();
+})();
+</script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "0dfebfd1651a4012af29d7b3f49c0e8b"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
